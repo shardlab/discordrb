@@ -390,22 +390,24 @@ module Discordrb
 
     # @!visibility private
     def flatten_components(components)
-      components = components.flat_map do |entity|
-        case entity
-        when Components::ActionRow
-          entity.components
+      components = components.flat_map do |item|
+        case item
+        when Components::ActionRow, Components::Container
+          flatten_components(item.components)
         when Components::Label
-          entity.component
+          item.component
+        when Components::OverflowMenu
+          item.groups.flat_map(&:components)
         when Components::Section
-          entity.accessory if entity.accessory.respond_to?(:custom_id)
-        when Components::Container
-          flatten_components(entity.components)
+          flatten_components([item.accessory])
+        when Components::Collapsible
+          flatten_components(item.groups.flat_map(&:components))
         else
-          entity if entity.respond_to?(:custom_id)
+          item.respond_to?(:custom_id) ? item : nil
         end
       end
 
-      components.compact
+      components.tap(&:compact!)
     end
   end
 

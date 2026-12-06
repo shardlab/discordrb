@@ -525,6 +525,14 @@ module Discordrb::Events
   class ChannelSelectEventHandler < ComponentEventHandler
   end
 
+  # An event for when a user interacts with an overflow menu item.
+  class OverflowMenuItemEvent < ComponentEvent
+  end
+
+  # Event handler for an overflow menu item interaction event.
+  class OverflowMenuItemEventHandler < ComponentEventHandler
+  end
+
   # Event handler for an autocomplete option choices.
   class AutocompleteEventHandler < InteractionCreateEventHandler
     def matches?(event)
