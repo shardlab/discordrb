@@ -52,6 +52,9 @@ module Discordrb
     # @return [Array<EmbedField>, nil] the fields of the embed object. `nil` if there are no fields
     attr_reader :fields
 
+    # @return [Array<Component>] the components that will be used to render the embed object.
+    attr_reader :components
+
     # @!visibility private
     def initialize(data, message)
       @message = message
@@ -70,6 +73,7 @@ module Discordrb
       @thumbnail = EmbedThumbnail.new(data['thumbnail'], self) if data['thumbnail']
       @author = EmbedAuthor.new(data['author'], self) if data['author']
       @fields = data['fields']&.map { |field| EmbedField.new(field, self) }
+      @components = data['components']&.filter_map { |component| Components.from_data(component, @bot) } || []
     end
 
     # @return [Message, nil] the message this embed object is contained in.

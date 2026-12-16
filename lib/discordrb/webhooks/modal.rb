@@ -16,7 +16,8 @@ class Discordrb::Webhooks::Modal
     file_upload: 19,
     radio_group: 21,
     checkbox_group: 22,
-    checkbox: 23
+    checkbox: 23,
+    color_picker: 28
   }.freeze
 
   # Builder for radio and checkbox groups.
@@ -245,6 +246,26 @@ class Discordrb::Webhooks::Modal
 
       @component = builder.to_h
     end
+
+    # Add a colour picker to the label component.
+    # @param custom_id [String] The 1-100 character developer defined identifier of the component.
+    # @param id [Integer, nil] The unique 32-bit numeric ID of the component.
+    # @param default [Color, Integer, String, nil] The colour to pre-fill the component with.
+    # @param required [true, false, nil] Whether the user must provide a colour in-order to submit the modal.
+    def colour_picker(custom_id:, id: nil, default: nil, required: nil)
+      default = case default
+                when Array
+                  (default[0] << 16) | (default[1] << 8) | default[2]
+                when String
+                  default.delete_prefix('#').to_i(16)
+                else
+                  default&.to_i
+                end
+
+      @component = { type: COMPONENT_TYPES[:color_picker], custom_id: custom_id, id: id, default: default, required: required }.compact
+    end
+
+    alias_method :color_picker, :colour_picker
 
     # @!visibility private
     def to_h

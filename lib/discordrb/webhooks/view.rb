@@ -18,10 +18,19 @@ class Discordrb::Webhooks::View
   }.freeze
 
   # Possible menu item style names and values.
-  MENU_ACTION_ITEM_STYLES = {
+  MENU_ITEM_STYLES = {
     default: 1,
     danger: 2,
     link: 3
+  }.freeze
+
+  # Possible thumbnail size names and values.
+  THUMBNAIL_SIZES = {
+    large_responsive: 0,
+    large: 1,
+    medium_responsive: 2,
+    medium: 3,
+    small: 4
   }.freeze
 
   # Component types.
@@ -46,10 +55,11 @@ class Discordrb::Webhooks::View
     # file_upload: 19, (defined in modal.rb)
     # radio_group: 21, (defined in modal.rb)
     # checkbox_group: 22, (defined in modal.rb)
-    # checkbox: 23 (defined in modal.rb)
+    # checkbox: 23, (defined in modal.rb)
     collapsible: 24,
     overflow_menu: 25,
     menu_action_item: 26
+    # color_picker: 28 (defined in modal.rb)
   }.freeze
 
   # This builder is used when constructing an ActionRow. Button and select menu components must be within an action row, but this can
@@ -341,7 +351,7 @@ class Discordrb::Webhooks::View
 
     # Add an item to the overflow menu group.
     # @param label [String] The label of the action item.
-    # @param style [Integer, Symbol] The style of the action item; see {MENU_ACTION_ITEM_STYLES}.
+    # @param style [Integer, Symbol] The style of the action item; see {MENU_ITEM_STYLES}.
     # @param custom_id [String] Custom IDs are 1-100 character strings that can be used to pass state to interaction events.
     # @param id [Integer, nil] The unique 32-bit ID of the action item component. This is not to be confused with the `custom_id`.
     # @param description [String, nil] The description of the action item.
@@ -354,7 +364,7 @@ class Discordrb::Webhooks::View
         custom_id: custom_id,
         id: id,
         label: label,
-        style: MENU_ACTION_ITEM_STYLES[style] || style,
+        style: MENU_ITEM_STYLES[style] || style,
         description: description,
         url: url,
         disabled: disabled,
@@ -422,8 +432,9 @@ class Discordrb::Webhooks::View
     # @param id [Integer, nil] The unique 32-bit ID of the thumbnail component.
     # @param description [String, nil] The description of the thumbnail.
     # @param spoiler [true, false] Whether or not to apply a spoiler label to the thumbnail.
-    def thumbnail(url:, id: nil, description: nil, spoiler: false)
-      @accessory = { type: COMPONENT_TYPES[:thumbnail], id: id, media: { url: }, description: description, spoiler: spoiler }.compact
+    # @param size [Symbol, Integer, nil] The size used to display the thumbnail. Please see {THUMBNAIL_SIZES}.
+    def thumbnail(url:, id: nil, description: nil, spoiler: false, size: nil)
+      @accessory = { type: COMPONENT_TYPES[:thumbnail], id: id, media: { url: }, size: THUMBNAIL_SIZES[size] || size, description: description, spoiler: spoiler }.compact
     end
 
     # Set the button for the section. This is mutually exclusive with {#thumbnail} and {#overflow_menu}.
@@ -437,8 +448,6 @@ class Discordrb::Webhooks::View
     # @param disabled [true, false] Whether this button is disabled and shown as greyed out.
     # @param url [String, nil] The URL, when using a link style button.
     def button(style:, id: nil, label: nil, emoji: nil, custom_id: nil, disabled: nil, url: nil)
-      style = BUTTON_STYLES[style] || style
-
       emoji = case emoji
               when Integer, String
                 emoji.to_i.positive? ? { id: emoji } : { name: emoji }
@@ -446,7 +455,7 @@ class Discordrb::Webhooks::View
                 emoji&.to_h
               end
 
-      @accessory = { type: COMPONENT_TYPES[:button], id: id, label: label, emoji: emoji, style: style, custom_id: custom_id, disabled: disabled, url: url }.compact
+      @accessory = { type: COMPONENT_TYPES[:button], id: id, label: label, emoji: emoji, style: BUTTON_STYLES[style] || style, custom_id: custom_id, disabled: disabled, url: url }.compact
     end
 
     # @!visibility private

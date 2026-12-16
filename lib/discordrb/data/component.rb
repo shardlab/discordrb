@@ -42,6 +42,8 @@ module Discordrb
         CheckboxGroup.new(data, bot)
       when Webhooks::Modal::COMPONENT_TYPES[:checkbox]
         Checkbox.new(data, bot)
+      when Webhooks::Modal::COMPONENT_TYPES[:color_picker]
+        ColorPicker.new(data, bot)
       when Webhooks::View::COMPONENT_TYPES[:collapsible]
         Collapsible.new(data, bot)
       when Webhooks::View::COMPONENT_TYPES[:overflow_menu]
@@ -298,6 +300,9 @@ module Discordrb
       # @return [Integer] the numeric identifier of the thumbnail.
       attr_reader :id
 
+      # @return [Integer] the display size of the thumbnail's media.
+      attr_reader :size
+
       # @return [MediaItem] the unfurled media content of the thumbnail.
       attr_reader :media
 
@@ -313,6 +318,7 @@ module Discordrb
       def initialize(data, bot)
         @bot = bot
         @id = data['id']
+        @size = data['size'] || 0
         @spoiler = data['spoiler']
         @description = data['description']
         @media = MediaItem.new(data['media'], @bot)
@@ -605,6 +611,26 @@ module Discordrb
       end
     end
 
+    # A hexadecimal color picker.
+    class ColorPicker
+      # @return [Integer] the numeric identifier of the color picker.
+      attr_reader :id
+
+      # @return [ColourRGB, nil] the color that the user picked, if any.
+      attr_reader :value
+
+      # @return [String] the developer-defined identifier of the color picker.
+      attr_reader :custom_id
+
+      # @!visibility private
+      def initialize(data, bot)
+        @bot = bot
+        @id = data['id']
+        @custom_id = data['custom_id']
+        @value = ColourRGB.new(data['value']) if data['value']
+      end
+    end
+
     # A button with grouped menu items.
     class OverflowMenu
       # @return [Integer] the numeric identifier of the overflow menu.
@@ -617,7 +643,7 @@ module Discordrb
       def initialize(data, bot)
         @bot = bot
         @id = data['id']
-        @groups = data['groups'].map { |group| Group.new(group, @bot) }
+        @groups = data['items'].map { |group| Group.new(group, @bot) }
       end
 
       # A grouping of one or more menu items.
@@ -682,7 +708,7 @@ module Discordrb
         #   @return [true, false] whether or not the style of the menu item is `:danger`.
         # @!method default?
         #   @return [true, false] whether or not the style of the menu item is `:default`.
-        Webhooks::View::MENU_ACTION_ITEM_STYLES.each do |name, value|
+        Webhooks::View::MENU_ITEM_STYLES.each do |name, value|
           define_method("#{name}?") { @style == value }
         end
       end
