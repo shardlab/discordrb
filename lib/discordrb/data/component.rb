@@ -42,6 +42,14 @@ module Discordrb
         CheckboxGroup.new(data, bot)
       when Webhooks::Modal::COMPONENT_TYPES[:checkbox]
         Checkbox.new(data, bot)
+      when Webhooks::Modal::COMPONENT_TYPES[:color_picker]
+        ColorPicker.new(data, bot)
+      when Webhooks::View::COMPONENT_TYPES[:collapsible]
+        Collapsible.new(data, bot)
+      when Webhooks::View::COMPONENT_TYPES[:overflow_menu]
+        OverflowMenu.new(data, bot)
+      when Webhooks::View::COMPONENT_TYPES[:menu_action_item]
+        OverflowMenu::Item.new(data, bot)
       end
     end
 
@@ -292,6 +300,9 @@ module Discordrb
       # @return [Integer] the numeric identifier of the thumbnail.
       attr_reader :id
 
+      # @return [Integer] the display size of the thumbnail's media.
+      attr_reader :size
+
       # @return [MediaItem] the unfurled media content of the thumbnail.
       attr_reader :media
 
@@ -307,6 +318,7 @@ module Discordrb
       def initialize(data, bot)
         @bot = bot
         @id = data['id']
+        @size = data['size'] || 0
         @spoiler = data['spoiler']
         @description = data['description']
         @media = MediaItem.new(data['media'], @bot)
@@ -596,6 +608,150 @@ module Discordrb
         @id = data['id']
         @value = data['value']
         @custom_id = data['custom_id']
+      end
+    end
+
+    # A hexadecimal color picker.
+    class ColorPicker
+      # @return [Integer] the numeric identifier of the color picker.
+      attr_reader :id
+
+      # @return [ColourRGB, nil] the color that the user picked, if any.
+      attr_reader :value
+
+      # @return [String] the developer-defined identifier of the color picker.
+      attr_reader :custom_id
+
+      # @!visibility private
+      def initialize(data, bot)
+        @bot = bot
+        @id = data['id']
+        @custom_id = data['custom_id']
+        @value = ColourRGB.new(data['value']) if data['value']
+      end
+    end
+
+    # A button with grouped menu items.
+    class OverflowMenu
+      # @return [Integer] the numeric identifier of the overflow menu.
+      attr_reader :id
+
+      # @return [Array<OverflowMenu::Group>] the groups within the overflow menu.
+      attr_reader :groups
+
+      # @!visibility private
+      def initialize(data, bot)
+        @bot = bot
+        @id = data['id']
+        @groups = data['items'].map { |group| Group.new(group, @bot) }
+      end
+
+      # A grouping of one or more menu items.
+      class Group
+        # @return [String, nil] the label of the overflow menu group.
+        attr_reader :label
+
+        # @return [Array<Item>] the action items within the overflow menu group.
+        attr_reader :components
+
+        # @!visibility private
+        def initialize(data, bot)
+          @bot = bot
+          @label = data['label']
+          @components = data['components'].filter_map { |component| Components.from_data(component, @bot) }
+        end
+      end
+
+      # A single item within an overflow menu.
+      class Item
+        # @return [Integer] the numeric identifier of the menu item.
+        attr_reader :id
+
+        # @return [String, nil] the URL of the menu item for the `:link` style.
+        attr_reader :url
+
+        # @return [String] the label of the menu item; maximum of 80 characters.
+        attr_reader :label
+
+        # @return [Integer] the style of the menu item; one of `1`, `2`, or `3`.
+        attr_reader :style
+
+        # @return [Emoji, nil] the emoji of the menu item, or `nil` if no emoji.
+        attr_reader :emoji
+
+        # @return [true, false] whether or not the menu item is currently un-clickable.
+        attr_reader :disabled
+        alias disabled? disabled
+
+        # @return [String] the 1-100 character custom ID used to identify the menu item.
+        attr_reader :custom_id
+
+        # @return [String, nil] the description of the menu item, or `nil` if no description.
+        attr_reader :description
+
+        # @!visibility private
+        def initialize(data, bot)
+          @bot = bot
+          @id = data['id']
+          @url = data['url']
+          @label = data['label']
+          @style = data['style']
+          @emoji = Emoji.new(data['emoji'], @bot) if data['emoji']
+          @disabled = data['disabled']
+          @custom_id = data['custom_id']
+          @description = data['description']
+        end
+
+        # @!method link?
+        #   @return [true, false] whether or not the style of the menu item is `:link`.
+        # @!method danger?
+        #   @return [true, false] whether or not the style of the menu item is `:danger`.
+        # @!method default?
+        #   @return [true, false] whether or not the style of the menu item is `:default`.
+        Webhooks::View::MENU_ITEM_STYLES.each do |name, value|
+          define_method("#{name}?") { @style == value }
+        end
+      end
+    end
+
+    # A cheveron containing groups of components.
+    class Collapsible
+      # @return [Integer] the numeric identifier of the collapsible.
+      attr_reader :id
+
+      # @return [Array<Collapsible::Group>] the groups within the collapsible.
+      attr_reader :groups
+
+      # @!visibility private
+      def initialize(data, bot)
+        @bot = bot
+        @id = data['id']
+        @groups = data['items'].map { |item| Group.new(item, @bot) }
+      end
+
+      # A cheveron containing one or more components.
+      class Group
+        # @return [String] the label of the collapsible group.
+        attr_reader :label
+
+        # @return [true, false] if the collapsible group is open by default.
+        attr_reader :expanded
+        alias expanded? expanded
+
+        # @return [Array<Item>] the components within the collapsible group.
+        attr_reader :components
+
+        # @return [String, nil] the optional description of the collapsible group.
+        attr_reader :description
+
+        # @!visibility private
+        def initialize(data, bot)
+          @bot = bot
+          @label = data['label']
+          @expanded = data['expanded']
+          @description = data['description']
+          @components = data['components'].filter_map { |component| Components.from_data(component, @bot) }
+        end
       end
     end
   end

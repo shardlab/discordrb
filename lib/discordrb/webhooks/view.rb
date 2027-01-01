@@ -17,6 +17,22 @@ class Discordrb::Webhooks::View
     large: 2
   }.freeze
 
+  # Possible menu item style names and values.
+  MENU_ITEM_STYLES = {
+    default: 1,
+    danger: 2,
+    link: 3
+  }.freeze
+
+  # Possible thumbnail size names and values.
+  THUMBNAIL_SIZES = {
+    large_responsive: 0,
+    large: 1,
+    medium_responsive: 2,
+    medium: 3,
+    small: 4
+  }.freeze
+
   # Component types.
   # @see https://discord.com/developers/docs/components/reference#component-object-component-types
   COMPONENT_TYPES = {
@@ -34,12 +50,16 @@ class Discordrb::Webhooks::View
     media_gallery: 12,
     file: 13,
     separator: 14,
-    container: 17
+    container: 17,
     # label: 18, # (defined in modal.rb)
     # file_upload: 19, (defined in modal.rb)
     # radio_group: 21, (defined in modal.rb)
     # checkbox_group: 22, (defined in modal.rb)
-    # checkbox: 23 (defined in modal.rb)
+    # checkbox: 23, (defined in modal.rb)
+    collapsible: 24,
+    overflow_menu: 25,
+    menu_action_item: 26
+    # color_picker: 28 (defined in modal.rb)
   }.freeze
 
   # This builder is used when constructing an ActionRow. Button and select menu components must be within an action row, but this can
@@ -52,6 +72,12 @@ class Discordrb::Webhooks::View
       @components = []
 
       yield self if block_given?
+    end
+
+    # Add an overflow menu to this action row.
+    # @see OverflowMenuBuilder#initialize
+    def overflow_menu(...)
+      @components << OverflowMenuBuilder.new(...).to_h
     end
 
     # Add a button to this action row.
@@ -311,6 +337,71 @@ class Discordrb::Webhooks::View
     end
   end
 
+  # A grouping of menu items within an overflow menu.
+  class OverflowMenuGroupBuilder
+    # Create an overflow menu group component.
+    # @param label [String, nil] The label of the group.
+    # @yieldparam builder [OverflowMenuGroupBuilder] Yields the initialized overflow menu group component.
+    def initialize(label: nil)
+      @label = label
+      @components = []
+
+      yield self if block_given?
+    end
+
+    # Add an item to the overflow menu group.
+    # @param label [String] The label of the action item.
+    # @param style [Integer, Symbol] The style of the action item; see {MENU_ITEM_STYLES}.
+    # @param custom_id [String] Custom IDs are 1-100 character strings that can be used to pass state to interaction events.
+    # @param id [Integer, nil] The unique 32-bit ID of the action item component. This is not to be confused with the `custom_id`.
+    # @param description [String, nil] The description of the action item.
+    # @param disabled [true, false, nil] Whether the action item should be un-clickable.
+    # @param emoji [Emoji, Reaction, String, Integer, nil] An optional emoji for the action item.
+    # @param url [String, nil] The URL of the action item. Only for action items with a `:link` style.
+    def item(label:, style:, custom_id: nil, id: nil, description: nil, disabled: nil, emoji: nil, url: nil)
+      @components << {
+        type: COMPONENT_TYPES[:menu_action_item],
+        custom_id: custom_id,
+        id: id,
+        label: label,
+        style: MENU_ITEM_STYLES[style] || style,
+        description: description,
+        url: url,
+        disabled: disabled,
+        emoji: emoji ? Discordrb::Emoji.build_emoji_hash(emoji, prefix: false) : emoji
+      }.compact
+    end
+
+    # @!visibility private
+    def to_h
+      { label: @label, components: @components }.compact
+    end
+  end
+
+  # A button with grouped menu items.
+  class OverflowMenuBuilder
+    # Create an overflow menu component.
+    # @param id [Integer, nil] The unique 32-bit ID of the overflow menu component.
+    # @yieldparam builder [OverflowMenuBuilder] Yields the initialized overflow menu component.
+    def initialize(id: nil)
+      @id = id
+      @groups = []
+
+      yield self if block_given?
+    end
+
+    # Add a group to the overflow menu.
+    # @see OverflowMenuGroupBuilder#initialize
+    def group(...)
+      @groups << OverflowMenuGroupBuilder.new(...)
+    end
+
+    # @!visibility private
+    def to_h
+      { type: COMPONENT_TYPES[:overflow_menu], id: @id, groups: @groups.map(&:to_h) }.compact
+    end
+  end
+
   # A section allows you to group together an accessory with text display components.
   class SectionBuilder
     # Create a section component.
@@ -330,16 +421,23 @@ class Discordrb::Webhooks::View
       @components << TextDisplayBuilder.new(...)
     end
 
-    # Set the thumbnail for the section. This is mutually exclusive with {#button}.
+    # Set the overflow menu for the section. This is mutually exclusive with {#button} and {#thumbnail}.
+    # @see OverflowMenuBuilder#initialize
+    def overflow_menu(...)
+      @accessory = OverflowMenuBuilder.new(...).to_h
+    end
+
+    # Set the thumbnail for the section. This is mutually exclusive with {#button} and {#overflow_menu}.
     # @param url [String] The URL to the thumbnail image.
     # @param id [Integer, nil] The unique 32-bit ID of the thumbnail component.
     # @param description [String, nil] The description of the thumbnail.
     # @param spoiler [true, false] Whether or not to apply a spoiler label to the thumbnail.
-    def thumbnail(url:, id: nil, description: nil, spoiler: false)
-      @accessory = { type: COMPONENT_TYPES[:thumbnail], id: id, media: { url: }, description: description, spoiler: spoiler }.compact
+    # @param size [Symbol, Integer, nil] The size used to display the thumbnail. Please see {THUMBNAIL_SIZES}.
+    def thumbnail(url:, id: nil, description: nil, spoiler: false, size: nil)
+      @accessory = { type: COMPONENT_TYPES[:thumbnail], id: id, media: { url: }, size: THUMBNAIL_SIZES[size] || size, description: description, spoiler: spoiler }.compact
     end
 
-    # Set the button for the section. This is mutually exclusive with {#thumbnail}.
+    # Set the button for the section. This is mutually exclusive with {#thumbnail} and {#overflow_menu}.
     # @param style [Symbol, Integer] The button's style type. See {BUTTON_STYLES}
     # @param id [Integer, nil] The unique 32-bit ID of the button component. This is not to be confused with the `custom_id`.
     # @param label [String, nil] The text label for the button. Either a label or emoji must be provided.
@@ -350,8 +448,6 @@ class Discordrb::Webhooks::View
     # @param disabled [true, false] Whether this button is disabled and shown as greyed out.
     # @param url [String, nil] The URL, when using a link style button.
     def button(style:, id: nil, label: nil, emoji: nil, custom_id: nil, disabled: nil, url: nil)
-      style = BUTTON_STYLES[style] || style
-
       emoji = case emoji
               when Integer, String
                 emoji.to_i.positive? ? { id: emoji } : { name: emoji }
@@ -359,12 +455,96 @@ class Discordrb::Webhooks::View
                 emoji&.to_h
               end
 
-      @accessory = { type: COMPONENT_TYPES[:button], id: id, label: label, emoji: emoji, style: style, custom_id: custom_id, disabled: disabled, url: url }.compact
+      @accessory = { type: COMPONENT_TYPES[:button], id: id, label: label, emoji: emoji, style: BUTTON_STYLES[style] || style, custom_id: custom_id, disabled: disabled, url: url }.compact
     end
 
     # @!visibility private
     def to_h
       { type: COMPONENT_TYPES[:section], id: @id, components: @components.map(&:to_h), accessory: @accessory }.compact
+    end
+  end
+
+  # A grouping of cheverons with components.
+  class CollapsibleBuilder
+    # Create a collapsible component.
+    # @param id [Integer, nil] The unique 32-bit ID of the collapsible component.
+    # @yieldparam builder [CollapsibleBuilder] Yields the initialized collapsible component.
+    def initialize(id: nil)
+      @id = id
+      @items = []
+
+      yield self if block_given?
+    end
+
+    # Add a group to the collapsible component.
+    # @see CollapsibleGroupBuilder#initialize
+    def group(...)
+      @items << CollapsibleGroupBuilder.new(...)
+    end
+
+    # @!visibility private
+    def to_h
+      { type: COMPONENT_TYPES[:collapsible], id: @id, items: @items.map(&:to_h) }.compact
+    end
+  end
+
+  # A grouping of components within a collapsible.
+  class CollapsibleGroupBuilder
+    # Create a collapsible group component.
+    # @param label [String] The label of the group.
+    # @param description [String, nil] The description of the group.
+    # @param expanded [true, false, nil] Whether the group should be open by default.
+    # @yieldparam builder [CollapsibleGroupBuilder] Yields the initialized collapsible group component.
+    def initialize(label:, description: nil, expanded: nil)
+      @label = label
+      @components = []
+      @expanded = expanded
+      @description = description
+
+      yield self if block_given?
+    end
+
+    # Add a row component to the group.
+    # @see RowBuilder#initialize
+    def row(...)
+      @components << RowBuilder.new(...)
+    end
+
+    # Add a file component to the group.
+    # @see FileBuilder#initialize
+    def file(...)
+      @components << FileBuilder.new(...)
+    end
+
+    alias :file_display :file
+
+    # Add a section component to the group.
+    # @see SectionBuilder#initialize
+    def section(...)
+      @components << SectionBuilder.new(...)
+    end
+
+    # Add a separator component to the group.
+    # @see SeparatorBuilder#initialize
+    def separator(...)
+      @components << SeparatorBuilder.new(...)
+    end
+
+    # Add a text display component to the group.
+    # @see TextDisplayBuilder#initialize
+    def text_display(...)
+      @components << TextDisplayBuilder.new(...)
+    end
+
+    # Add a media gallery component to the group.
+    # @see MediaGalleryBuilder#initialize
+    def media_gallery(...)
+      @components << MediaGalleryBuilder.new(...)
+    end
+
+    # @!visibility private
+    def to_h
+      { label: @label, components: @components.map(&:to_h), expanded: @expanded, description: @description }.compact
     end
   end
 
@@ -409,6 +589,12 @@ class Discordrb::Webhooks::View
     # @see SeparatorBuilder#initialize
     def separator(...)
       @components << SeparatorBuilder.new(...)
+    end
+
+    # Add a collapsible component to the container.
+    # @see CollapsibleBuilder#initialize
+    def collapsible(...)
+      @components << CollapsibleBuilder.new(...)
     end
 
     # Add a text display component to the container.
@@ -486,6 +672,12 @@ class Discordrb::Webhooks::View
   # @see ContainerBuilder#initialize
   def container(...)
     @components << ContainerBuilder.new(...)
+  end
+
+  # Add a collapsible component to the view.
+  # @see CollapsibleBuilder#initialize
+  def collapsible(...)
+    @components << CollapsibleBuilder.new(...)
   end
 
   # Add a text display component to the view.
